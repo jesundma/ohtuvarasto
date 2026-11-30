@@ -1,4 +1,5 @@
-from math import isfinite
+from decimal import Decimal, InvalidOperation
+from threading import Lock
 
 from flask import (
     Flask,
@@ -14,11 +15,11 @@ from varasto import Varasto
 
 def _positive_number(value):
     try:
-        number = float(value)
-    except (TypeError, ValueError):
+        number = Decimal(value)
+    except (InvalidOperation, TypeError, ValueError):
         return None
 
-    if not isfinite(number) or number <= 0:
+    if not number.is_finite() or number <= 0:
         return None
 
     return number
@@ -53,14 +54,15 @@ def create_warehouse():
 
 
 def _apply_stock_change(inventory, amount, action):
-    if action == "add":
-        if amount > inventory.paljonko_mahtuu():
-            return "Määrä ylittää varaston vapaan tilavuuden."
-        inventory.lisaa_varastoon(amount)
-    else:
-        if amount > inventory.saldo:
-            return "Varastossa ei ole riittävästi tavaraa."
-        inventory.ota_varastosta(amount)
+    with inventory.lock:
+        if action == "add":
+            if amount > inventory.paljonko_mahtuu():
+                return "Määrä ylittää varaston vapaan tilavuuden."
+            inventory.lisaa_varastoon(amount)
+        else:
+            if amount > inventory.saldo:
+                return "Varastossa ei ole riittävästi tavaraa."
+            inventory.ota_varastosta(amount)
 
     return None
 
