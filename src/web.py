@@ -49,12 +49,13 @@ def create_warehouse():
     current_app.config["WAREHOUSES"].append({
         "name": name,
         "inventory": Varasto(capacity),
+        "lock": Lock(),
     })
     return redirect(url_for("index"), code=303)
 
 
-def _apply_stock_change(inventory, amount, action):
-    with inventory.lock:
+def _apply_stock_change(inventory, lock, amount, action):
+    with lock:
         if action == "add":
             if amount > inventory.paljonko_mahtuu():
                 return "Määrä ylittää varaston vapaan tilavuuden."
@@ -76,8 +77,10 @@ def change_stock(warehouse_id, action):
     if amount is None:
         return _render_page("Määrän on oltava positiivinen luku.", 400)
 
-    inventory = warehouses[warehouse_id]["inventory"]
-    error = _apply_stock_change(inventory, amount, action)
+    warehouse = warehouses[warehouse_id]
+    error = _apply_stock_change(
+        warehouse["inventory"], warehouse["lock"], amount, action
+    )
     if error:
         return _render_page(error, 400)
     return redirect(url_for("index"), code=303)

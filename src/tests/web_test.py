@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from web import create_app
@@ -65,6 +67,35 @@ def test_stock_can_be_added_and_withdrawn(client):
     )
     assert response.status_code == 200
     assert b"Saldo: 4.0" in response.data
+
+
+def test_fractional_stock_operations_preserve_decimal_boundaries(client):
+    create_warehouse(client, capacity="0.3")
+
+    response = client.post("/warehouses/0/add", data={"amount": "0.1"})
+    assert response.status_code == 303
+    response = client.post("/warehouses/0/add", data={"amount": "0.2"})
+    assert response.status_code == 303
+
+    response = client.post("/warehouses/0/withdraw", data={"amount": "0.1"})
+    assert response.status_code == 303
+    response = client.post("/warehouses/0/withdraw", data={"amount": "0.2"})
+    assert response.status_code == 303
+
+
+def test_overlapping_withdrawals_are_serialized(client):
+    create_warehouse(client, capacity="5")
+    client.post("/warehouses/0/add", data={"amount": "5"})
+
+    def withdraw(_):
+        with client.application.test_client() as concurrent_client:
+            return concurrent_client.post("/warehouses/0/withdraw", data={"amount": "4"})
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        responses = list(executor.map(withdraw, range(2)))
+
+    assert sorted(response.status_code for response in responses) == [303, 400]
+    assert b"Saldo: 1.0" in client.get("/").data
 
 
 def test_addition_over_capacity_is_rejected_without_changing_balance(client):

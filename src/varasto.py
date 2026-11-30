@@ -1,10 +1,15 @@
+from decimal import Decimal
+
+
 class Varasto:
     def __init__(self, tilavuus, alku_saldo = 0):
-        self.tilavuus = tilavuus if tilavuus > 0.0 else 0.0
+        tilavuus = Decimal(str(tilavuus))
+        alku_saldo = Decimal(str(alku_saldo))
+        self.tilavuus = tilavuus if tilavuus > 0 else Decimal("0")
 
-        if alku_saldo < 0.0:
+        if alku_saldo < 0:
             # virheellinen, nollataan
-            self.saldo = 0.0
+            self.saldo = Decimal("0")
         elif alku_saldo <= tilavuus:
             # mahtuu
             self.saldo = alku_saldo
@@ -16,6 +21,7 @@ class Varasto:
         return self.tilavuus - self.saldo
 
     def lisaa_varastoon(self, maara):
+        maara = Decimal(str(maara))
         if maara < 0:
             return
         if maara <= self.paljonko_mahtuu():
@@ -24,11 +30,12 @@ class Varasto:
             self.saldo = self.tilavuus
 
     def ota_varastosta(self, maara):
+        maara = Decimal(str(maara))
         if maara < 0:
-            return 0.0
+            return Decimal("0")
         if maara > self.saldo:
             kaikki_mita_voidaan = self.saldo
-            self.saldo = 0.0
+            self.saldo = Decimal("0")
 
             return kaikki_mita_voidaan
 
